@@ -356,6 +356,10 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem 2rem;p
 .compare img.after{margin:0;border:0}
 .livecard .u{font-size:clamp(1.3rem,3.4vw,2.3rem)}
 .vid-btns{display:inline-flex;gap:1.2rem}
+.slides{position:relative;aspect-ratio:16/10;background:#efe9dc;overflow:hidden}
+.slides img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:top center;opacity:0;transition:opacity .6s}
+.slides img.on{opacity:1}
+#slideNum{color:var(--fg-faint)}
 </style>
 </head>
 <body>
@@ -392,20 +396,23 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem 2rem;p
       <div><dt class="mono">Status</dt><dd>Finished, Nov 2026</dd></div>
     </dl>
     <div class="links">
-      <a class="cta" href="#reel-fig">Watch the demo &darr;</a>
+      <a class="cta" href="#reel-fig">See the screens &darr;</a>
       <a class="ghost" href="https://github.com/Divansshi/flashdeck" target="_blank" rel="noopener">Source on GitHub &#8599;</a>
     </div>
   </header>
 
   <figure class="reel" id="reel-fig">
     <div class="frame">
-      <div class="bar mono" aria-hidden="true"><i></i><i></i><i></i><span>FlashDeck &middot; Group 24 walkthrough</span></div>
-      <button class="yt" type="button" data-yt="US2bHKA3ro0" aria-label="Play the FlashDeck walkthrough from YouTube">
-        <img src="https://img.youtube.com/vi/US2bHKA3ro0/maxresdefault.jpg" alt="" loading="lazy">
-        <span class="play">&#9654; Play walkthrough</span>
-      </button>
+      <div class="bar mono" aria-hidden="true"><i></i><i></i><i></i><span id="slideUrl">FlashDeck &middot; My Decks</span></div>
+      <div class="slides" id="slides" aria-roledescription="carousel" aria-label="Screens from FlashDeck">
+        <img src="flashdeck-ship-mydecks.jpg" alt="My Decks with statistics, search, tags, status tabs and deck tiles" data-url="FlashDeck · My Decks" data-cap="My Decks: statistics, search, tag filter and status tabs">
+        <img src="flashdeck-ship-deckedit.jpg" alt="Deck Edit with colour swatches and a live tile preview" data-url="FlashDeck · Deck Edit" data-cap="Deck Edit: title, tags and cover colour, with a live preview" loading="lazy">
+        <img src="flashdeck-ship-managecards.jpg" alt="Manage Cards with the card editor and six numbered cards" data-url="FlashDeck · Manage Cards" data-cap="Manage Cards: editor, flip preview and the card list" loading="lazy">
+        <img src="flashdeck-reorder.jpg" alt="Card list after a drag with an Undo and Save order bar" data-url="FlashDeck · Manage Cards" data-cap="Drag to reorder, then Undo or Save order" loading="lazy">
+        <img src="flashdeck-bulk.jpg" alt="Bulk add result with cards added, a duplicate skipped and a bad line kept" data-url="FlashDeck · Manage Cards" data-cap="Bulk add: duplicates skipped, bad lines kept to fix" loading="lazy">
+      </div>
     </div>
-    <figcaption class="mono"><span>The group's walkthrough of every module, on YouTube. It loads only when you press play.</span><a class="vid-toggle mono" href="https://youtu.be/US2bHKA3ro0" target="_blank" rel="noopener">Open on YouTube &#8599;</a></figcaption>
+    <figcaption class="mono"><span id="slideCap">My Decks: statistics, search, tag filter and status tabs</span><span class="vid-btns"><button class="vid-toggle mono" id="slidePrev" type="button" aria-label="Previous screen">&larr; Prev</button><span id="slideNum">1 / 5</span><button class="vid-toggle mono" id="slideNext" type="button" aria-label="Next screen">Next &rarr;</button></span></figcaption>
   </figure>
 
   <div class="glance" aria-label="FlashDeck in numbers">
@@ -656,7 +663,7 @@ if (existing.Contains(q)) { duplicates++; continue; }</code></pre>
       <!-- ============ 04 ============ -->
       <section id="demo">
         <div class="sec-h"><span class="n mono">[04]</span><h2>The demo</h2></div>
-        <p>FlashDeck runs on Web Forms and SQL Server LocalDB, which means Windows, so there's no public link. The walkthrough at the top covers the whole site. The repo has everything needed to run it in Visual Studio, including <code>Schema.sql</code>, seed data and three demo accounts.</p>
+        <p>FlashDeck runs on Web Forms and SQL Server LocalDB, which means Windows, so there's no public link. The screens at the top show my three pages. The repo has everything needed to run it in Visual Studio, including <code>Schema.sql</code>, seed data and three demo accounts.</p>
         <a class="livecard" href="https://github.com/Divansshi/flashdeck" target="_blank" rel="noopener">
           <span class="mono">Code, setup steps and screenshots</span>
           <span class="row"><span class="u">github.com/Divansshi/flashdeck</span><span class="arr" aria-hidden="true">&#8599;</span></span>
@@ -917,6 +924,26 @@ if (existing.Contains(q)) { duplicates++; continue; }</code></pre>
   }
   sbtn.forEach(b => b.addEventListener('click', () => show(b.dataset.s)));
   show('Private');
+})();
+
+(() => {
+  /* ===== Screenshot reel ===== */
+  const imgs = [...document.querySelectorAll('#slides img')];
+  if (!imgs.length) return;
+  const cap = document.getElementById('slideCap'), url = document.getElementById('slideUrl'), num = document.getElementById('slideNum');
+  let i = 0, timer = null;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function show(n){
+    i = (n + imgs.length) % imgs.length;
+    imgs.forEach((im, k) => { im.classList.toggle('on', k === i); if (k === i) im.loading = 'eager'; });
+    cap.textContent = imgs[i].dataset.cap; url.textContent = imgs[i].dataset.url; num.textContent = (i + 1) + ' / ' + imgs.length;
+  }
+  const start = () => { if (!reduce && !timer) timer = setInterval(() => show(i + 1), 4500); };
+  const stop = () => { clearInterval(timer); timer = null; };
+  document.getElementById('slideNext').addEventListener('click', () => { stop(); show(i + 1); });
+  document.getElementById('slidePrev').addEventListener('click', () => { stop(); show(i - 1); });
+  new IntersectionObserver(([e]) => e.isIntersecting ? start() : stop(), { threshold:.35 }).observe(document.getElementById('slides'));
+  show(0);
 })();
 
 </script>
