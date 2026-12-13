@@ -355,6 +355,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem 2rem;p
 }
 .compare img.after{margin:0;border:0}
 .livecard .u{font-size:clamp(1.3rem,3.4vw,2.3rem)}
+.vid-btns{display:inline-flex;gap:1.2rem}
 </style>
 </head>
 <body>
@@ -756,6 +757,12 @@ if (existing.Contains(q)) { duplicates++; continue; }</code></pre>
     vt.addEventListener('click', () => { vid.paused ? vid.play().catch(() => {}) : vid.pause(); });
     vid.addEventListener('play', sync); vid.addEventListener('pause', sync);
     vid.addEventListener('click', () => { vid.paused ? vid.play().catch(() => {}) : vid.pause(); });
+    const st = document.getElementById('sndToggle');
+    if (st) {
+      const syncS = () => { st.textContent = vid.muted ? 'Sound on' : 'Sound off'; st.setAttribute('aria-pressed', String(!vid.muted)); };
+      st.addEventListener('click', () => { vid.muted = !vid.muted; if (!vid.muted && vid.paused) vid.play().catch(() => {}); syncS(); });
+      vid.addEventListener('volumechange', syncS); syncS();
+    }
     if (!reduce) {
       new IntersectionObserver(([e]) => {
         if (e.isIntersecting) vid.play().catch(() => {}); else vid.pause();

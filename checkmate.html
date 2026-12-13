@@ -355,6 +355,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem 2rem;p
 }
 .compare img.after{margin:0;border:0}
 .livecard .u{font-size:clamp(1.3rem,3.4vw,2.3rem)}
+.vid-btns{display:inline-flex;gap:1.2rem}
 </style>
 </head>
 <body>
@@ -401,7 +402,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem 2rem;p
       <div class="bar mono" aria-hidden="true"><i></i><i></i><i></i><span>CheckMate &middot; Group 24 walkthrough</span></div>
       <video id="reel" src="checkmate-demo.mp4" poster="checkmate-poster.jpg" muted loop playsinline preload="metadata" aria-label="Walkthrough of CheckMate: sign-up and role choice, skill matching, a swap agreement, venue booking, QR check-in and rating, then the organizer and space host screens"></video>
     </div>
-    <figcaption class="mono"><span>The walkthrough, 1 min 46 s. Sign up, match, agree, book, check in, rate, then the organizer and host tools.</span><button class="vid-toggle mono" id="vidToggle" type="button">Play</button></figcaption>
+    <figcaption class="mono"><span>The walkthrough, 1 min 46 s. Sign up, match, agree, book, check in, rate, then the organizer and host tools.</span><span class="vid-btns"><button class="vid-toggle mono" id="sndToggle" type="button" aria-pressed="false">Sound on</button><button class="vid-toggle mono" id="vidToggle" type="button">Play</button></span></figcaption>
   </figure>
 
   <div class="glance" aria-label="CheckMate in numbers">
@@ -756,6 +757,12 @@ if (now.isBefore(start.subtract(earlyAllowance))) {
     vt.addEventListener('click', () => { vid.paused ? vid.play().catch(() => {}) : vid.pause(); });
     vid.addEventListener('play', sync); vid.addEventListener('pause', sync);
     vid.addEventListener('click', () => { vid.paused ? vid.play().catch(() => {}) : vid.pause(); });
+    const st = document.getElementById('sndToggle');
+    if (st) {
+      const syncS = () => { st.textContent = vid.muted ? 'Sound on' : 'Sound off'; st.setAttribute('aria-pressed', String(!vid.muted)); };
+      st.addEventListener('click', () => { vid.muted = !vid.muted; if (!vid.muted && vid.paused) vid.play().catch(() => {}); syncS(); });
+      vid.addEventListener('volumechange', syncS); syncS();
+    }
     if (!reduce) {
       new IntersectionObserver(([e]) => {
         if (e.isIntersecting) vid.play().catch(() => {}); else vid.pause();

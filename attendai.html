@@ -100,6 +100,7 @@ img,video{max-width:100%;display:block}
 .reel figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem 1rem;margin-top:.9rem;color:var(--fg-faint)}
 .vid-toggle{background:none;border:0;padding:0;color:var(--fg-dim);cursor:pointer}
 .vid-toggle:hover{color:var(--pink)}
+.vid-btns{display:inline-flex;gap:1.2rem}
 
 .glance{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;padding:clamp(2.5rem,5vw,4rem) var(--gutter) 0}
 .glance div{border-top:1px solid var(--line);padding-top:1rem}
@@ -330,7 +331,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem 2rem;p
       <div class="bar mono" aria-hidden="true"><i></i><i></i><i></i><span>divansshi.pythonanywhere.com</span></div>
       <video id="reel" src="attendai-demo.mp4" poster="poster.jpg" muted loop playsinline preload="metadata" aria-label="Two-minute walkthrough of AttendAI: enrolling a student, rejected scans, a successful scan, a live session and the audit log"></video>
     </div>
-    <figcaption class="mono"><span>The full walkthrough, 2 min. Enroll, a wrong face, a match, once per day, live session, audit log.</span><button class="vid-toggle mono" id="vidToggle" type="button">Play</button></figcaption>
+    <figcaption class="mono"><span>The full walkthrough, 2 min. Enroll, a wrong face, a match, once per day, live session, audit log.</span><span class="vid-btns"><button class="vid-toggle mono" id="sndToggle" type="button" aria-pressed="false">Sound on</button><button class="vid-toggle mono" id="vidToggle" type="button">Play</button></span></figcaption>
   </figure>
 
   <div class="glance" aria-label="AttendAI in numbers">
@@ -704,6 +705,10 @@ def _enrolled_embedding(photo_path):
   vt.addEventListener('click', () => { vid.paused ? vid.play().catch(() => {}) : vid.pause(); });
   vid.addEventListener('play', sync); vid.addEventListener('pause', sync);
   vid.addEventListener('click', () => { vid.paused ? vid.play().catch(() => {}) : vid.pause(); });
+  const st = document.getElementById('sndToggle');
+  const syncS = () => { st.textContent = vid.muted ? 'Sound on' : 'Sound off'; st.setAttribute('aria-pressed', String(!vid.muted)); };
+  st.addEventListener('click', () => { vid.muted = !vid.muted; if (!vid.muted && vid.paused) vid.play().catch(() => {}); syncS(); });
+  vid.addEventListener('volumechange', syncS); syncS();
   if (!reduce) {
     new IntersectionObserver(([e]) => {
       if (e.isIntersecting) vid.play().catch(() => {}); else vid.pause();
