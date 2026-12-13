@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FlashDeck · Divansshi</title>
+<meta name="description" content="How I built deck and card management for FlashDeck, an ASP.NET Web Forms flashcard site with a moderated community library.">
+<meta name="author" content="Divansshi Mukunthan">
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/*
+  Entry page. Same world as the home page: black, white, one pink.
+  A reading column with a sticky index on the left, glass for the things
+  you can touch (video, simulator, slider), hairlines for everything else.
+*/
+:root{
+  --bg:#000;
+  --fg:#fff;
+  --fg-body:rgba(255,255,255,.8);
+  --fg-dim:rgba(255,255,255,.62);
+  --fg-faint:rgba(255,255,255,.32);
+  --pink:#ff4d97;
+  --pink-soft:rgba(255,77,151,.35);
+  --pink-wash:rgba(255,77,151,.1);
+  --ok:#7ee0b0;
+  --glass-edge:rgba(255,255,255,.2);
+  --line:rgba(255,255,255,.14);
+  --code-bg:rgba(255,255,255,.045);
+  --sans:'Geist','Helvetica Neue',Arial,sans-serif;
+  --mono:'Geist Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;
+  --gutter:clamp(1.1rem,3.6vw,3rem);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:#000;scroll-behavior:smooth;-webkit-text-size-adjust:100%;scroll-padding-top:6rem}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 1.0625rem/1.7 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
+img,video{max-width:100%;display:block}
+.mono{font-family:var(--mono);font-size:.74rem;letter-spacing:.04em;text-transform:uppercase}
+.grad{background:linear-gradient(180deg,#fff 25%,#85858c 105%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.skip{position:absolute;left:-999px;top:0;background:var(--pink);color:#000;padding:.5rem 1rem;z-index:100}
+.skip:focus{left:0}
+
+/* ---------- progress + nav ---------- */
+.progress{position:fixed;z-index:60;left:0;top:0;height:2px;width:100%;background:var(--pink);transform-origin:0 50%;transform:scaleX(0)}
+.nav{
+  position:fixed;z-index:50;inset:0 0 auto 0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1rem;
+  padding:max(1.1rem,env(safe-area-inset-top)) var(--gutter) 1.1rem;
+  background:linear-gradient(#000 0%,rgba(0,0,0,.7) 60%,transparent);pointer-events:none;
+}
+.nav>*{pointer-events:auto}
+.brand{justify-self:start;text-decoration:none;line-height:1.35;color:var(--fg-dim)}
+.brand:hover{color:var(--fg)}
+.nav-links{display:flex;gap:clamp(1rem,3vw,2.4rem)}
+.nav-links a{color:var(--fg-dim);text-decoration:none;transition:color .2s}
+.nav-links a:hover{color:var(--fg)}
+.nav-right{justify-self:end;display:flex;align-items:center;gap:1.1rem}
+.tints{display:flex;gap:.5rem}
+.tint{width:.95rem;height:.95rem;padding:0;border-radius:50%;border:0;background:var(--c);cursor:pointer;box-shadow:0 0 0 1px var(--glass-edge)}
+.tint[aria-pressed="true"]{box-shadow:0 0 0 2px #000,0 0 0 3.5px #fff}
+.cta{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem .8rem;border-radius:5px;background:var(--pink);color:#000;font-family:var(--mono);font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;text-decoration:none;transition:filter .2s,transform .2s}
+.cta:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.ghost{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem .8rem;border-radius:5px;border:1px solid var(--fg-faint);color:var(--fg);font-family:var(--mono);font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;text-decoration:none;transition:background .2s,color .2s}
+.ghost:hover{background:var(--fg);color:#000}
+
+/* ---------- header ---------- */
+.head{position:relative;padding:clamp(7.5rem,16vw,11rem) var(--gutter) clamp(2rem,4vw,3rem);overflow:hidden}
+.head::before{content:"";position:absolute;right:-10%;top:-30%;width:min(70vw,48rem);aspect-ratio:1;background:radial-gradient(closest-side,var(--pink-soft),transparent 70%);opacity:.55;pointer-events:none}
+.crumb{position:relative;display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;color:var(--fg-faint)}
+.crumb a{text-decoration:none;color:var(--fg-dim)}
+.crumb a:hover{color:var(--pink)}
+.head h1{position:relative;margin:1.2rem 0 0;font:500 clamp(4rem,17vw,15rem)/.82 var(--sans);letter-spacing:-.075em}
+.deck{position:relative;margin:clamp(1.4rem,3vw,2.2rem) 0 0;max-width:40rem;font:400 clamp(1.25rem,2.4vw,1.8rem)/1.3 var(--sans);letter-spacing:-.02em;color:var(--fg-body);text-wrap:balance}
+.facts{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem 1.5rem;margin-top:clamp(2rem,4vw,3rem);padding-top:1.4rem;border-top:1px solid var(--line)}
+.facts dt{color:var(--fg-faint)}
+.facts dd{margin:.35rem 0 0;font-size:.98rem;line-height:1.45}
+.facts .live{display:inline-flex;align-items:center;gap:.45rem}
+.facts .live::before{content:"";width:.5rem;height:.5rem;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(126,224,176,.2)}
+.links{position:relative;display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1.6rem}
+@media (prefers-reduced-motion:no-preference){
+  .head h1{animation:lift 1.1s cubic-bezier(.2,.8,.2,1) backwards}
+  .deck,.facts,.links{animation:fade 1s ease .35s backwards}
+}
+@keyframes lift{from{transform:translateY(40%);filter:blur(14px);opacity:0}}
+@keyframes fade{from{opacity:0;transform:translateY(10px)}}
+
+/* ---------- media ---------- */
+.reel{padding:0 var(--gutter)}
+.frame{position:relative;border-radius:26px;overflow:hidden;border:1px solid var(--glass-edge);background:#0b0b0d;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 40px 120px -40px var(--pink-soft)}
+.frame video{width:100%;aspect-ratio:16/10;object-fit:cover}
+.frame .bar{display:flex;align-items:center;gap:.45rem;padding:.7rem 1rem;border-bottom:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg-faint)}
+.frame .bar i{width:.6rem;height:.6rem;border-radius:50%;background:rgba(255,255,255,.18)}
+.frame .bar span{margin-left:.6rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reel figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem 1rem;margin-top:.9rem;color:var(--fg-faint)}
+.vid-toggle{background:none;border:0;padding:0;color:var(--fg-dim);cursor:pointer}
+.vid-toggle:hover{color:var(--pink)}
+
+.glance{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;padding:clamp(2.5rem,5vw,4rem) var(--gutter) 0}
+.glance div{border-top:1px solid var(--line);padding-top:1rem}
+.glance b{display:block;font:500 clamp(2.2rem,4.6vw,3.6rem)/.95 var(--sans);letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.glance b small{font-size:.42em;letter-spacing:-.01em;color:var(--fg-dim);margin-left:.15em}
+.glance span{display:block;margin-top:.6rem;color:var(--fg-dim)}
+
+/* ---------- article layout ---------- */
+.layout{display:grid;grid-template-columns:13rem minmax(0,1fr);gap:clamp(2rem,5vw,5rem);padding:clamp(4rem,9vw,7rem) var(--gutter) 0;max-width:84rem}
+.toc{position:sticky;top:6.5rem;align-self:start}
+.toc ol{list-style:none;margin:0;padding:0;border-left:1px solid var(--line)}
+.toc a{display:flex;gap:.7rem;padding:.45rem 0 .45rem 1rem;margin-left:-1px;border-left:1px solid transparent;color:var(--fg-faint);text-decoration:none;transition:color .25s,border-color .25s}
+.toc a:hover{color:var(--fg)}
+.toc a.on{color:var(--fg);border-left-color:var(--pink)}
+.toc a span{color:var(--pink);opacity:.8}
+.toc p{margin:1.6rem 0 0;color:var(--fg-faint)}
+article{min-width:0;max-width:46rem}
+article section{padding-bottom:clamp(3.5rem,7vw,5.5rem)}
+.sec-h{display:flex;align-items:baseline;gap:1rem;margin:0 0 1.6rem;padding-top:1.2rem;border-top:1px solid var(--line)}
+.sec-h .n{color:var(--pink)}
+.sec-h h2{margin:0;font:500 clamp(2.2rem,5.4vw,4rem)/.95 var(--sans);letter-spacing:-.055em;text-wrap:balance}
+article h3{margin:2.8rem 0 .8rem;font:500 clamp(1.3rem,2.4vw,1.65rem)/1.15 var(--sans);letter-spacing:-.03em;text-wrap:balance}
+article p{margin:0 0 1.1rem;color:var(--fg-body)}
+article p strong{color:var(--fg);font-weight:500}
+article ul.plain{margin:0 0 1.2rem;padding-left:1.1rem;color:var(--fg-body)}
+article ul.plain li{margin-bottom:.45rem}
+article ul.plain li::marker{color:var(--pink)}
+code{font-family:var(--mono);font-size:.84em;padding:.08em .35em;border-radius:4px;background:var(--pink-wash);color:#ffd2e5}
+.lead{font-size:clamp(1.15rem,2vw,1.3rem);line-height:1.55;color:var(--fg)!important;letter-spacing:-.01em}
+
+.brief{margin:1.8rem 0;padding:1.3rem 1.4rem;border:1px solid var(--line);border-radius:4px;background:rgba(255,255,255,.025)}
+.brief dl{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:.8rem 1rem;margin:0}
+.brief dt{color:var(--pink)}
+.brief dd{margin:0;color:var(--fg-body);font-size:.98rem;line-height:1.55}
+
+/* tables */
+.tbl{overflow-x:auto;margin:1.4rem 0 1.6rem;border-top:1px solid var(--line)}
+.tbl table{width:100%;min-width:34rem;border-collapse:collapse;font-size:.94rem}
+.tbl th{text-align:left;font:400 .7rem/1.4 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--fg-faint);padding:.8rem .8rem .8rem 0;border-bottom:1px solid var(--line)}
+.tbl td{padding:.75rem .8rem .75rem 0;border-bottom:1px solid var(--line);vertical-align:top;color:var(--fg-body);line-height:1.45}
+.tbl td:first-child{color:var(--fg);white-space:nowrap}
+.tbl td.was{color:var(--fg-faint);text-decoration:line-through;text-decoration-color:var(--pink-soft)}
+.tbl td.num{font-family:var(--mono);font-size:.78rem;color:var(--pink)}
+
+/* code */
+pre.code{position:relative;margin:1.4rem 0 1.6rem;padding:2.6rem 1.2rem 1.2rem;border-radius:14px;border:1px solid var(--line);background:var(--code-bg);overflow-x:auto;font:400 .8rem/1.65 var(--mono);color:rgba(255,255,255,.85);tab-size:4}
+pre.code::before{content:attr(data-file);position:absolute;left:1.2rem;top:.85rem;font-size:.68rem;letter-spacing:.05em;text-transform:uppercase;color:var(--fg-faint)}
+pre.code code{background:none;padding:0;color:inherit;font-size:inherit}
+.k{color:var(--pink)}.s{color:#ffd2e5}.c{color:var(--fg-faint);font-style:italic}.nb{color:#fff;font-weight:500}.d{color:#b9b9c2}
+
+/* figures */
+figure{margin:1.8rem 0}
+figure figcaption{margin-top:.7rem;color:var(--fg-faint)}
+.diagram{overflow-x:auto;padding:1.2rem 0}
+.diagram svg{display:block;width:100%;min-width:40rem;height:auto}
+.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.shots img{width:100%;aspect-ratio:16/11;object-fit:cover;object-position:top;border-radius:12px;border:1px solid var(--line);background:#111}
+.shots figcaption{margin-top:.5rem}
+.shots.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* before/after slider */
+.compare{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--glass-edge);aspect-ratio:16/10;background:#111;touch-action:pan-y;cursor:ew-resize;user-select:none}
+.compare img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+.compare .after{clip-path:inset(0 0 0 var(--cut,50%))}
+.compare .handle{position:absolute;top:0;bottom:0;left:var(--cut,50%);width:2px;margin-left:-1px;background:var(--pink);box-shadow:0 0 16px var(--pink-soft);pointer-events:none}
+.compare .handle::after{content:"\2194";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:2.4rem;height:2.4rem;border-radius:50%;display:grid;place-items:center;background:var(--pink);color:#000;font-size:1rem}
+.compare .lbl{position:absolute;top:.8rem;padding:.25rem .5rem;border-radius:4px;background:rgba(0,0,0,.72);color:#fff;pointer-events:none}
+.compare .lbl.l{left:.8rem}.compare .lbl.r{right:.8rem;background:var(--pink);color:#000}
+.compare input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+
+/* simulator */
+.sim{margin:1.8rem 0 2rem;padding:clamp(1.1rem,2.6vw,1.6rem);border-radius:22px;border:1px solid var(--glass-edge);
+  background:linear-gradient(145deg,rgba(255,255,255,.1),rgba(255,255,255,.02) 60%);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 30px 80px -40px var(--pink-soft)}
+.sim-head{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;color:var(--fg-faint);margin-bottom:1.1rem}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12.5rem),1fr));gap:.9rem 1.2rem}
+.ctl legend{padding:0;margin-bottom:.45rem;color:var(--fg-dim)}
+.ctl{border:0;margin:0;padding:0;min-width:0}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{flex:1;padding:.5rem .4rem;background:transparent;border:0;color:var(--fg-dim);font:400 .8rem/1.2 var(--sans);cursor:pointer;transition:background .2s,color .2s}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--fg);color:#000}
+.steps{list-style:none;margin:1.4rem 0 0;padding:0;display:grid;gap:.4rem;counter-reset:st}
+.steps li{display:grid;grid-template-columns:1.6rem minmax(0,1fr) auto;gap:.8rem;align-items:center;padding:.65rem .8rem;border-radius:8px;border:1px solid var(--line);color:var(--fg-faint);transition:border-color .3s,color .3s,background .3s,opacity .3s}
+.steps li::before{counter-increment:st;content:counter(st,decimal-leading-zero);font:400 .7rem var(--mono)}
+.steps li .r{font:400 .7rem/1 var(--mono);letter-spacing:.05em;text-transform:uppercase}
+.steps li.pass{color:var(--fg-body);border-color:rgba(126,224,176,.35)}
+.steps li.pass .r{color:var(--ok)}
+.steps li.fail{color:var(--fg);border-color:var(--pink);background:var(--pink-wash)}
+.steps li.fail .r{color:var(--pink)}
+.steps li.skip{opacity:.4}
+.verdict{display:flex;align-items:center;gap:.9rem;margin-top:1rem;padding:1rem 1.1rem;border-radius:10px;background:rgba(255,255,255,.05);font-size:1.02rem;line-height:1.4}
+.verdict b{flex:none;width:2.2rem;height:2.2rem;border-radius:50%;display:grid;place-items:center;font-size:1.05rem;background:var(--ok);color:#000}
+.verdict.no b{background:var(--pink)}
+.verdict small{display:block;color:var(--fg-faint);font:400 .7rem/1.5 var(--mono);letter-spacing:.04em;text-transform:uppercase;margin-top:.15rem}
+
+/* bars */
+.bars{display:grid;gap:1.3rem;margin:1.6rem 0 2rem}
+.bar-g h4{margin:0 0 .55rem;font-weight:400;color:var(--fg-dim)}
+.bar-row{display:grid;grid-template-columns:5.5rem minmax(0,1fr) 4.8rem;gap:.8rem;align-items:center;margin-top:.35rem}
+.bar-row .who{color:var(--fg-faint)}
+.track{height:.7rem;border-radius:2px;background:rgba(255,255,255,.06);overflow:hidden}
+.track i{display:block;height:100%;min-width:3px;background:var(--fg-faint);width:var(--w)}
+.bar-row.us .track i{background:var(--pink)}
+.bar-row.us .who{color:var(--pink)}
+.bar-row .v{text-align:right;font:400 .78rem var(--mono);font-variant-numeric:tabular-nums;color:var(--fg-body)}
+
+/* schema */
+.schema{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin:1.4rem 0 1.6rem}
+.schema div{min-width:0;border:1px solid var(--line);border-radius:10px;padding:.9rem 1rem}
+.schema h4{margin:0 0 .6rem;font:500 1rem var(--mono);color:var(--fg)}
+.schema ul{list-style:none;margin:0;padding:0;font:400 .76rem/1.8 var(--mono);color:var(--fg-dim)}
+.schema li b{font-weight:400;color:var(--pink);margin-left:.4rem;font-size:.66rem}
+
+/* walls */
+.walls{list-style:none;margin:1.4rem 0 0;padding:0;border-top:1px solid var(--line)}
+.walls li{display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:1rem;padding:1.3rem 0;border-bottom:1px solid var(--line)}
+.walls .tag{align-self:start;justify-self:start;padding:.22rem .5rem;border-radius:4px;border:1px solid var(--pink);color:var(--pink)}
+.walls .tag.wall{background:var(--pink);color:#000}
+.walls h4{margin:0 0 .4rem;font:500 1.15rem/1.25 var(--sans);letter-spacing:-.02em}
+.walls p{margin:0;font-size:.98rem}
+
+/* deploy */
+.paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1.4rem 0 1.6rem}
+.path{min-width:0;padding:1.2rem 1.25rem;border-radius:18px;border:1px solid var(--line)}
+.path.on{border-color:var(--glass-edge);background:linear-gradient(145deg,rgba(255,255,255,.1),rgba(255,255,255,.02));box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.path header{display:flex;justify-content:space-between;gap:1rem;margin-bottom:1rem;color:var(--fg-faint)}
+.path.on header span:last-child{color:var(--ok)}
+.path h4{margin:0 0 .6rem;font:500 1.3rem/1.1 var(--sans);letter-spacing:-.03em}
+.path ol{margin:0;padding-left:1.1rem;color:var(--fg-body);font-size:.95rem}
+.path li{margin-bottom:.3rem}
+.path li::marker{color:var(--pink);font-family:var(--mono);font-size:.8em}
+
+/* live card */
+.livecard{display:grid;gap:1.6rem;margin:1.6rem 0;padding:clamp(1.3rem,3vw,2rem);border-radius:22px;text-decoration:none;background:var(--pink);color:#000;transition:transform .25s,filter .25s}
+.livecard:hover{transform:translateY(-3px);filter:brightness(1.06)}
+.livecard .u{font:500 clamp(1.4rem,4.4vw,2.8rem)/1 var(--sans);letter-spacing:-.045em;overflow-wrap:anywhere}
+.livecard .row{display:flex;justify-content:space-between;gap:1rem;align-items:end}
+.livecard .arr{font-size:2rem;line-height:1}
+.next{display:grid;gap:0;margin:1.2rem 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.next li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1rem;padding:1rem 0;border-bottom:1px solid var(--line)}
+.next b{display:block;font-weight:500;color:var(--fg)}
+.next span{color:var(--fg-dim);font-size:.96rem}
+.next em{font-style:normal;color:var(--fg-faint);white-space:nowrap}
+.next em.done{color:var(--ok)}
+.signoff{margin-top:2rem;padding:1.4rem 1.5rem;border-left:2px solid var(--pink);background:var(--pink-wash);color:var(--fg)!important;font-size:1.1rem;line-height:1.6}
+
+/* ---------- foot ---------- */
+.after{margin-top:clamp(2rem,5vw,4rem);border-top:1px solid var(--line)}
+.after a{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1rem;padding:clamp(1.6rem,4vw,2.6rem) var(--gutter);text-decoration:none;color:var(--fg-faint);transition:background .35s,color .35s}
+.after a:hover,.after a:focus-visible{background:var(--pink);color:#000}
+.after .t{font:500 clamp(2rem,6vw,5rem)/1 var(--sans);letter-spacing:-.05em}
+.after .arr{font-size:clamp(1.6rem,4vw,3rem)}
+footer a{color:inherit;text-decoration:none}
+footer a:hover{color:var(--pink)}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem 2rem;padding:1.4rem var(--gutter) max(2rem,env(safe-area-inset-bottom));border-top:1px solid var(--line);color:var(--fg-faint)}
+
+.orb{position:fixed;left:0;top:0;width:5.5rem;height:5.5rem;border-radius:50%;pointer-events:none;z-index:80;opacity:0;transition:opacity .3s;
+  -webkit-backdrop-filter:blur(3px) saturate(1.6);backdrop-filter:blur(3px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.4);background:radial-gradient(circle at 30% 22%,rgba(255,255,255,.3),transparent 50%);
+  box-shadow:inset 0 -10px 18px -10px var(--pink-soft),0 10px 30px -12px var(--pink-soft)}
+.orb.on{opacity:1}
+@media (pointer:coarse){.orb{display:none}}
+
+@media (max-width:1060px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .toc{display:none}
+  article{width:100%;max-width:46rem;justify-self:center}
+}
+@media (max-width:820px){
+  .nav{grid-template-columns:1fr auto}
+  .nav-links,.nav .tints{display:none}
+  .facts,.glance{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .shots.three{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .paths,.schema{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:520px){
+  .shots,.shots.three{grid-template-columns:minmax(0,1fr)}
+  .brief dl{grid-template-columns:minmax(0,1fr);gap:.2rem}
+  .brief dd{margin-bottom:.7rem}
+  .walls li{grid-template-columns:minmax(0,1fr);gap:.6rem}
+  .bar-row{grid-template-columns:4.6rem minmax(0,1fr) 4.2rem}
+  .next li{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+
+/* ---------- additions for the CheckMate and FlashDeck entries ---------- */
+.compare.phone{aspect-ratio:540/1120;max-width:21rem;margin:0 auto;border-radius:22px}
+.compare.phone img{object-fit:contain;background:#fff}
+.compare.wide{aspect-ratio:1200/960}
+.pairs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin:1.6rem 0}
+.pair{margin:0;min-width:0}
+.pair .duo{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
+.pair img{width:100%;aspect-ratio:540/1120;object-fit:cover;object-position:top;border-radius:10px;border:1px solid var(--line);background:#fff}
+.pair figcaption{margin-top:.55rem;color:var(--fg-faint)}
+.pair figcaption b{font-weight:400;color:var(--pink)}
+.frame .yt{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;border:0;background:#000;cursor:pointer}
+.frame .yt img{width:100%;height:100%;object-fit:cover;opacity:.82;transition:opacity .3s}
+.frame .yt:hover img{opacity:1}
+.frame .yt .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:.6rem;padding:.9rem 1.2rem;border-radius:999px;background:var(--pink);color:#000;font:400 .76rem/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;box-shadow:0 10px 40px -10px var(--pink-soft)}
+.frame iframe{display:block;width:100%;aspect-ratio:16/9;border:0}
+.lifecycle{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;margin:1.4rem 0 1.6rem;font:400 .74rem/1 var(--mono);letter-spacing:.04em;text-transform:uppercase}
+.lifecycle span{padding:.5rem .7rem;border-radius:6px;border:1px solid var(--line);color:var(--fg-body)}
+.lifecycle span.end{border-color:var(--pink);color:var(--fg);background:var(--pink-wash)}
+.lifecycle i{font-style:normal;color:var(--pink)}
+.mscore{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:.2rem}
+.mscore .side h5{margin:0 0 .5rem;font:400 .7rem/1.4 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--fg-faint)}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem}
+.chips button{padding:.38rem .65rem;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg-dim);font:400 .82rem/1.2 var(--sans);cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.chips button[aria-pressed="true"]{background:var(--fg);color:#000;border-color:var(--fg)}
+.meter{margin-top:1.2rem}
+.meter .track{height:.8rem}
+.meter .track i{background:var(--pink);transition:width .4s cubic-bezier(.2,.8,.2,1)}
+.meter-row{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-bottom:.5rem}
+.meter-row b{font:500 clamp(2rem,4vw,2.8rem)/1 var(--sans);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.meter-row span{color:var(--fg-dim)}
+.fracs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-top:.9rem}
+.fracs div{padding:.7rem .8rem;border:1px solid var(--line);border-radius:8px;color:var(--fg-dim);font-size:.9rem;line-height:1.4}
+.fracs b{display:block;font:400 .95rem var(--mono);color:var(--fg)}
+.bulk textarea{width:100%;min-height:9.5rem;resize:vertical;padding:.9rem 1rem;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--fg);font:400 .84rem/1.6 var(--mono);tab-size:4}
+.bulk textarea:focus{outline:2px solid var(--pink);outline-offset:2px}
+.bulk .acts{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.8rem}
+.bulk .acts button{cursor:pointer;border:0}
+.bulk .acts .ghost{background:transparent}
+.tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin-top:1rem}
+.tally div{padding:.8rem .9rem;border-radius:8px;border:1px solid var(--line)}
+.tally b{display:block;font:500 1.8rem/1 var(--sans);letter-spacing:-.04em}
+.tally span{display:block;margin-top:.35rem;color:var(--fg-faint);font:400 .68rem/1.4 var(--mono);letter-spacing:.05em;text-transform:uppercase}
+.tally .ok b{color:var(--ok)}.tally .bad b{color:var(--pink)}
+.bulk-out{list-style:none;margin:.9rem 0 0;padding:0;display:grid;gap:.35rem}
+.bulk-out li{display:grid;grid-template-columns:2.6rem minmax(0,1fr) auto;gap:.7rem;align-items:baseline;padding:.55rem .75rem;border-radius:8px;border:1px solid var(--line);font-size:.9rem;color:var(--fg-body)}
+.bulk-out li em{font:400 .66rem/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;font-style:normal;color:var(--fg-faint)}
+.bulk-out li .r{font:400 .66rem/1 var(--mono);letter-spacing:.05em;text-transform:uppercase}
+.bulk-out li.add{border-color:rgba(126,224,176,.35)}.bulk-out li.add .r{color:var(--ok)}
+.bulk-out li.dup{opacity:.55}
+.bulk-out li.bad{border-color:var(--pink);background:var(--pink-wash)}.bulk-out li.bad .r{color:var(--pink)}
+.bulk-out li span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.statemap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin:1.4rem 0 1rem}
+.statemap button{padding:.9rem .8rem;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--fg-dim);text-align:left;cursor:pointer;font:400 .95rem/1.2 var(--sans);transition:background .2s,border-color .2s,color .2s}
+.statemap button small{display:block;margin-top:.35rem;font:400 .66rem/1.3 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--fg-faint)}
+.statemap button[aria-pressed="true"]{border-color:var(--pink);background:var(--pink-wash);color:var(--fg)}
+.moves{list-style:none;margin:0;padding:0;display:grid;gap:.4rem}
+.moves li{display:flex;justify-content:space-between;gap:1rem;padding:.65rem .8rem;border-radius:8px;border:1px solid var(--line);color:var(--fg-body);font-size:.95rem}
+.moves li em{font-style:normal;font:400 .7rem/1.4 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--pink);white-space:nowrap}
+.moves li.none{color:var(--fg-faint)}
+@media (max-width:820px){
+  .pairs{grid-template-columns:minmax(0,1fr)}
+  .pair{max-width:26rem}
+  .statemap{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:520px){
+  .mscore,.fracs{grid-template-columns:minmax(0,1fr)}
+  .tally b{font-size:1.4rem}
+}
+.compare img.after{margin:0;border:0}
+.livecard .u{font-size:clamp(1.3rem,3.4vw,2.3rem)}
+</style>
+</head>
+<body>
+<a class="skip" href="#idea">Skip to the post</a>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<div class="orb" id="orb" aria-hidden="true"></div>
+
+<header class="nav">
+  <a class="brand mono" href="index.html">Divansshi<br>Mukunthan</a>
+  <nav class="nav-links mono" aria-label="Main">
+    <a href="index.html#entries">Entries</a>
+    <a href="index.html#record">Record</a>
+    <a href="index.html#contact">Contact</a>
+  </nav>
+  <div class="nav-right">
+    <div class="tints" role="group" aria-label="Pink tint">
+      <button class="tint" style="--c:#ff9ec9" data-tint="blush" aria-label="Blush pink" aria-pressed="false"></button>
+      <button class="tint" style="--c:#ff4d97" data-tint="rose" aria-label="Rose pink" aria-pressed="true"></button>
+      <button class="tint" style="--c:#ff2bc2" data-tint="fuchsia" aria-label="Fuchsia pink" aria-pressed="false"></button>
+    </div>
+    <a class="cta" href="https://github.com/Divansshi/flashdeck" target="_blank" rel="noopener">Source &#8599;</a>
+  </div>
+</header>
+
+<main id="top">
+  <header class="head">
+    <p class="crumb mono"><a href="index.html#entries">&larr; Entries</a><span>Entry [03]</span><span>Filed 14 Dec 2026</span><span id="readtime">11 min read</span></p>
+    <h1 class="grad">FlashDeck</h1>
+    <p class="deck">A flashcard site where students build their own decks, study them as flip cards, and publish the good ones to a moderated community library. I built the part where the decks get made.</p>
+    <dl class="facts">
+      <div><dt class="mono">Role</dt><dd>Deck and card management, in a team of four</dd></div>
+      <div><dt class="mono">Stack</dt><dd>C#, ASP.NET Web Forms, SQL Server, vanilla JS, SortableJS</dd></div>
+      <div><dt class="mono">Runs on</dt><dd>Windows, IIS Express and SQL Server LocalDB</dd></div>
+      <div><dt class="mono">Status</dt><dd>Finished, Nov 2026</dd></div>
+    </dl>
+    <div class="links">
+      <a class="cta" href="#reel-fig">Watch the demo &darr;</a>
+      <a class="ghost" href="https://github.com/Divansshi/flashdeck" target="_blank" rel="noopener">Source on GitHub &#8599;</a>
+    </div>
+  </header>
+
+  <figure class="reel" id="reel-fig">
+    <div class="frame">
+      <div class="bar mono" aria-hidden="true"><i></i><i></i><i></i><span>FlashDeck &middot; Group 24 walkthrough</span></div>
+      <button class="yt" type="button" data-yt="US2bHKA3ro0" aria-label="Play the FlashDeck walkthrough from YouTube">
+        <img src="https://img.youtube.com/vi/US2bHKA3ro0/maxresdefault.jpg" alt="" loading="lazy">
+        <span class="play">&#9654; Play walkthrough</span>
+      </button>
+    </div>
+    <figcaption class="mono"><span>The group's walkthrough of every module, on YouTube. It loads only when you press play.</span><a class="vid-toggle mono" href="https://youtu.be/US2bHKA3ro0" target="_blank" rel="noopener">Open on YouTube &#8599;</a></figcaption>
+  </figure>
+
+  <div class="glance" aria-label="FlashDeck in numbers">
+    <div><b>3</b><span class="mono">Pages I built and own</span></div>
+    <div><b>25<small>/25</small></b><span class="mono">Test cases passed</span></div>
+    <div><b>100</b><span class="mono">Cards per bulk paste</span></div>
+    <div><b>0</b><span class="mono">String-built SQL queries</span></div>
+  </div>
+
+  <div class="layout">
+    <aside class="toc" aria-label="In this entry">
+      <ol class="mono">
+        <li><a href="#idea"><span>01</span>The idea</a></li>
+        <li><a href="#brainstorm"><span>02</span>The brainstorm</a></li>
+        <li><a href="#build"><span>03</span>The build</a></li>
+        <li><a href="#demo"><span>04</span>The demo</a></li>
+      </ol>
+      <p class="mono">Every entry, four parts.</p>
+    </aside>
+
+    <article>
+      <!-- ============ 01 ============ -->
+      <section id="idea">
+        <div class="sec-h"><span class="n mono">[01]</span><h2>The idea</h2></div>
+        <p class="lead">Flashcards work because they make you pull an answer out of your memory instead of rereading it. Most students make them anyway. The good decks stay in one person's notebook.</p>
+        <p>FlashDeck lets you build your own decks, test yourself with a flip-card study mode, and share a deck by link or as a file. When a deck is good, you can submit it to a community library. An admin checks it first, then other students can upvote it, discuss it and save a copy. Our proposal said:</p>
+        <div class="brief">
+          <dl>
+            <dt class="mono">Problem</dt><dd>Students write flashcards alone, can't easily share them, and have no way to tell a good public deck from a bad one.</dd>
+            <dt class="mono">For</dt><dd>Registered members studying for exams, visitors browsing before they sign up, and admins who keep the library clean.</dd>
+            <dt class="mono">Goal</dt><dd>Private decks that only the owner can touch, a study mode, sharing by link and file, and a moderated library with discussion and upvotes.</dd>
+          </dl>
+        </div>
+        <p>My module is the "home base" of every member. Study mode reads the cards in the order set here. Share and Export work on decks made here. And the community library only shows decks that someone submitted from my pages and an admin approved.</p>
+      </section>
+
+      <!-- ============ 02 ============ -->
+      <section id="brainstorm">
+        <div class="sec-h"><span class="n mono">[02]</span><h2>The brainstorm</h2></div>
+        <p>The proposal listed 43 features and sorted them with MoSCoW, so we'd know what to drop if time ran out. Then the four of us split the site by area, not by layer: each person owns their pages, from the database query to the CSS.</p>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>Priority</th><th>Items</th><th>What went in it</th></tr></thead>
+            <tbody>
+              <tr><td>Must have</td><td class="num">1&ndash;13</td><td>Accounts, personal flashcard management, study mode</td></tr>
+              <tr><td>Should have</td><td class="num">14&ndash;25</td><td>Tags, description and search, share links, the community library</td></tr>
+              <tr><td>Could have</td><td class="num">26&ndash;36</td><td>Discussions and upvotes, admin moderation, export and import</td></tr>
+              <tr><td>Won't have (yet)</td><td class="num">37&ndash;43</td><td>Study progress, folders, images on cards, shuffle, spaced repetition</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>My proposal items, and what I added</h3>
+        <p>Ten items in the proposal landed on my pages. I kept a table mapping each one to the page that delivers it, so nothing slipped through:</p>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>Proposal item</th><th>How it's done</th></tr></thead>
+            <tbody>
+              <tr><td>Own collection</td><td>Every query filters on <code>OwnerId</code> = the logged-in user</td></tr>
+              <tr><td>Create cards</td><td>Card editor with validation, plus a bulk "question | answer" box</td></tr>
+              <tr><td>Edit, delete</td><td>Per card, and edit, duplicate or delete per deck</td></tr>
+              <tr><td>No access to others</td><td>Owner check inside every SELECT, UPDATE and DELETE</td></tr>
+              <tr><td>Tags, description</td><td>Up to five tags and a description, validated</td></tr>
+              <tr><td>Search and filter</td><td>Text search, tag chips, status tabs and four sort orders</td></tr>
+              <tr><td>Submit publicly</td><td>Submit for review (three cards minimum), make private again</td></tr>
+              <tr><td>Beyond the proposal</td><td>Cover colours, drag-to-reorder, duplicate deck, bulk add, live preview, flip preview</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Wireframes first</h3>
+        <p>I wireframed all three pages before writing any markup. Drag across My Decks to compare. The four stat boxes, the tag filter, the status tabs and the "start a new deck" tile all made it. The plain boxes became a study desk of index-card stacks with handwritten notes and rubber stamps for the status.</p>
+        <figure>
+          <div class="compare wide" id="compare">
+            <img src="flashdeck-wire-mydecks.jpg" alt="Wireframe of My Decks with four stat boxes, a search bar, tag filter, status tabs and a grid of deck tiles">
+            <img class="after" src="flashdeck-ship-mydecks.jpg" alt="The shipped My Decks page with statistics, a search line, tag chips, status tabs and decks styled as index-card stacks">
+            <span class="lbl l mono">Wireframe</span><span class="lbl r mono">Shipped</span>
+            <span class="handle" aria-hidden="true"></span>
+            <input type="range" min="0" max="100" value="50" aria-label="Compare the My Decks wireframe and the shipped page">
+          </div>
+          <figcaption class="mono">My Decks, wireframe vs shipped</figcaption>
+        </figure>
+        <div class="shots">
+          <figure><img src="flashdeck-wire-managecards.jpg" alt="Wireframe of Manage Cards with an editor on the left and a draggable card list on the right" loading="lazy"><figcaption class="mono">Manage Cards, wireframe</figcaption></figure>
+          <figure><img src="flashdeck-ship-managecards.jpg" alt="Shipped Manage Cards page for Cell Biology Revision with six numbered cards" loading="lazy"><figcaption class="mono">Manage Cards, shipped</figcaption></figure>
+          <figure><img src="flashdeck-wire-deckedit.jpg" alt="Wireframe of Deck Edit with title, description, tags, colour and a preview tile" loading="lazy"><figcaption class="mono">Deck Edit, wireframe</figcaption></figure>
+          <figure><img src="flashdeck-ship-deckedit.jpg" alt="Shipped Deck Edit page with colour swatches and a live tile preview" loading="lazy"><figcaption class="mono">Deck Edit, shipped</figcaption></figure>
+        </div>
+      </section>
+
+      <!-- ============ 03 ============ -->
+      <section id="build">
+        <div class="sec-h"><span class="n mono">[03]</span><h2>The build</h2></div>
+        <p>It's ASP.NET Web Forms on .NET Framework 4.7.2. My part is three Web Forms pages on the shared <code>Site.Master</code>, one stylesheet (<code>decks.css</code>), one script (<code>decks.js</code>) and two new database columns. Everything else on the site was built by the other three, and my pages had to slot in without breaking theirs.</p>
+        <figure class="diagram" aria-label="Architecture: the browser runs decks.js and SortableJS and posts back to the Web Forms page, whose code-behind uses DeckTools and DbHelper to run parameterised SQL with an owner check against SQL Server">
+          <svg viewBox="0 0 760 250" role="img" xmlns="http://www.w3.org/2000/svg">
+            <title>How a change to a card moves through FlashDeck</title>
+            <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--pink)"/></marker></defs>
+            <g font-family="Geist Mono, monospace" font-size="10" letter-spacing=".5">
+              <rect x="1" y="40" width="150" height="150" rx="14" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.25)"/>
+              <text x="16" y="62" fill="rgba(255,255,255,.4)">BROWSER</text>
+              <text x="16" y="96" fill="#fff" font-family="Geist, sans-serif" font-size="15">decks.js</text>
+              <text x="16" y="122" fill="rgba(255,255,255,.65)" font-family="Geist, sans-serif" font-size="13">validators, preview</text>
+              <text x="16" y="146" fill="rgba(255,255,255,.65)" font-family="Geist, sans-serif" font-size="13">SortableJS drag</text>
+              <text x="16" y="176" fill="var(--pink)">instant feedback</text>
+
+              <line x1="152" y1="115" x2="198" y2="115" stroke="var(--pink)" stroke-width="1.5" marker-end="url(#ah)"/>
+              <text x="154" y="106" fill="rgba(255,255,255,.4)">postback</text>
+
+              <rect x="200" y="20" width="370" height="190" rx="14" fill="none" stroke="rgba(255,255,255,.25)" stroke-dasharray="3 4"/>
+              <text x="216" y="42" fill="rgba(255,255,255,.4)">WEB FORMS &middot; *.aspx.cs</text>
+
+              <rect x="216" y="56" width="160" height="134" rx="10" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.2)"/>
+              <text x="230" y="78" fill="var(--pink)">code-behind</text>
+              <text x="230" y="104" fill="#fff" font-family="Geist, sans-serif" font-size="13">1  login check</text>
+              <text x="230" y="126" fill="#fff" font-family="Geist, sans-serif" font-size="13">2  Page.IsValid</text>
+              <text x="230" y="148" fill="#fff" font-family="Geist, sans-serif" font-size="13">3  business rules</text>
+              <text x="230" y="176" fill="rgba(255,255,255,.4)">server checks again</text>
+
+              <line x1="377" y1="123" x2="396" y2="123" stroke="var(--pink)" stroke-width="1.5" marker-end="url(#ah)"/>
+
+              <rect x="398" y="56" width="158" height="134" rx="10" fill="rgba(255,77,151,.1)" stroke="var(--pink)"/>
+              <text x="412" y="78" fill="var(--pink)">DeckTools, DbHelper</text>
+              <text x="412" y="104" fill="#fff" font-family="Geist, sans-serif" font-size="13">parameters only</text>
+              <text x="412" y="126" fill="#fff" font-family="Geist, sans-serif" font-size="13">owner check in</text>
+              <text x="412" y="148" fill="#fff" font-family="Geist, sans-serif" font-size="13">the statement</text>
+              <text x="412" y="176" fill="rgba(255,255,255,.4)">rows affected = 1?</text>
+
+              <line x1="571" y1="123" x2="606" y2="123" stroke="var(--pink)" stroke-width="1.5" marker-end="url(#ah)"/>
+
+              <rect x="608" y="56" width="150" height="134" rx="12" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.25)"/>
+              <text x="622" y="78" fill="rgba(255,255,255,.4)">SQL SERVER</text>
+              <text x="622" y="104" fill="#fff" font-family="Geist, sans-serif" font-size="13">Decks</text>
+              <text x="622" y="126" fill="#fff" font-family="Geist, sans-serif" font-size="13">Cards</text>
+              <text x="622" y="148" fill="rgba(255,255,255,.65)" font-family="Geist, sans-serif" font-size="12">cascade deletes</text>
+
+              <text x="216" y="238" fill="rgba(255,255,255,.4)">EVERY FORM IS CHECKED TWICE: IN THE BROWSER FOR SPEED, ON THE SERVER FOR SAFETY</text>
+            </g>
+          </svg>
+        </figure>
+
+        <h3>The owner check lives inside the SQL</h3>
+        <p>The obvious way to protect a deck is to SELECT it first, check the owner, then UPDATE it. That leaves a gap between the check and the change. Instead, the owner check is written into the statement itself. Cards don't store an owner, so card queries join <code>Decks</code> to get one.</p>
+<pre class="code" data-file="ManageCards.aspx.cs" data-lang="sql"><code>DELETE c FROM Cards c JOIN Decks d ON d.DeckId = c.DeckId
+WHERE c.CardId = @id AND c.DeckId = @deck AND d.OwnerId = @uid</code></pre>
+        <p>The number of rows affected then says whether it worked. One row means it was yours and it's gone. Zero means it was already deleted or never yours, and the page says so. Opening someone else's deck by changing <code>?deckId=</code> in the URL just sends you back to My Decks with a message.</p>
+
+        <h3>Bulk add, without losing anyone's typing</h3>
+        <p>Writing cards one at a time is slow, so there's a box where you paste one card per line, either as <code>question | answer</code> or as two columns copied from Excel. Good lines are added in order. Duplicates are skipped. Lines that don't parse stay in the box with their line numbers, so nothing you typed disappears. Try it:</p>
+
+        <div class="sim bulk" id="bulk">
+          <div class="sim-head mono"><span>Bulk add</span><span>Deck already has: What does the mitochondrion do?</span></div>
+          <label class="mono" for="bulkIn" style="display:block;color:var(--fg-dim);margin-bottom:.45rem">One card per line</label>
+          <textarea id="bulkIn" spellcheck="false">What do lysosomes do? | They break down waste and old cell parts.
+What does the mitochondrion do? | It produces energy for the cell.
+Which organelle holds the DNA?
+What surrounds the cell? | The cell membrane.</textarea>
+          <div class="acts"><button class="cta" type="button" id="bulkRun">Add cards</button><button class="ghost" type="button" id="bulkReset">Reset example</button></div>
+          <div class="tally"><div class="ok"><b id="tAdd">0</b><span>Added</span></div><div><b id="tDup">0</b><span>Skipped, duplicate</span></div><div class="bad"><b id="tBad">0</b><span>Kept to fix</span></div></div>
+          <ol class="bulk-out" id="bulkOut" aria-live="polite"></ol>
+          <div class="verdict" id="bulkMsg"><b aria-hidden="true">&#10003;</b><div><span id="bMsg">Press Add cards</span><small id="bSub">Same rules as the server</small></div></div>
+        </div>
+<pre class="code" data-file="ManageCards.aspx.cs" data-lang="cs"><code>int cut = line.IndexOf('\t');            // pasted from a spreadsheet
+if (cut &lt; 0) cut = line.IndexOf('|');
+string q = cut &gt; 0 ? line.Substring(0, cut).Trim() : "";
+string a = cut &gt; 0 ? line.Substring(cut + 1).Trim() : "";
+
+if (q.Length == 0 || a.Length == 0 || q.Length &gt; 500 || a.Length &gt; 1000)
+{
+    badNumbers.Add(i + 1);
+    badLines.Add(line);
+    continue;
+}
+if (existing.Contains(q)) { duplicates++; continue; }</code></pre>
+
+        <h3>Drag to reorder, in a postback world</h3>
+        <p>Study mode shows cards in a fixed order, so members needed a way to change it. SortableJS handles the dragging, but it only changes the page in the browser. Web Forms doesn't know anything moved. The fix: after each drag, <code>decks.js</code> writes the new list of card IDs into a hidden field and shows an Undo / Save order bar. Saving is a normal postback that writes each card's new <code>Position</code>, with the same owner check. Study mode then only needed <code>ORDER BY Position, CardId</code>.</p>
+<pre class="code" data-file="Scripts/decks.js" data-lang="js"><code>window.Sortable.create(list, {
+  handle: '.dk-handle',
+  animation: 180,
+  onEnd: function () {
+    var now = ids();
+    renumber();
+    field.value = now.join(',');
+    bar.classList.toggle('is-on', now.join(',') !== original.join(','));
+  }
+});</code></pre>
+
+        <h3>Where a deck can go next</h3>
+        <p>A deck has four states. Every change is one UPDATE with the allowed starting states in its WHERE clause, so a deck can't jump somewhere it shouldn't, even if two tabs are open. Pick a state:</p>
+        <div class="sim" id="states">
+          <div class="sim-head mono"><span>Deck status</span><span>Decks.Status</span></div>
+          <div class="statemap" role="group" aria-label="Deck status">
+            <button type="button" data-s="Private" aria-pressed="true">Private<small>Only you</small></button>
+            <button type="button" data-s="Pending" aria-pressed="false">In review<small>Pending</small></button>
+            <button type="button" data-s="Approved" aria-pressed="false">Live<small>Approved</small></button>
+            <button type="button" data-s="Rejected" aria-pressed="false">Rejected<small>Needs work</small></button>
+          </div>
+          <ul class="moves" id="moves" aria-live="polite"></ul>
+        </div>
+
+        <h3>Validation, twice</h3>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>Field</th><th>Rule</th><th>Where</th></tr></thead>
+            <tbody>
+              <tr><td>Deck title</td><td>Required, 3 to 100 characters, not the same as another of your decks</td><td>Browser + server</td></tr>
+              <tr><td>Tags</td><td>Letters, numbers, spaces and hyphens. Five at most, 24 characters each</td><td>Browser + server</td></tr>
+              <tr><td>Question, answer</td><td>Required, 500 and 1000 characters at most, no repeated question</td><td>Browser + server</td></tr>
+              <tr><td>Bulk add</td><td>"question | answer" per line, 100 cards at most</td><td>Server</td></tr>
+              <tr><td>Submit</td><td>At least three cards, button disabled until then</td><td>Server + UI</td></tr>
+              <tr><td>Search, sort</td><td>Status and sort from a whitelist, LIKE wildcards escaped</td><td>Server</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Two tables, two new columns</h3>
+        <div class="schema">
+          <div><h4>Users</h4><ul><li>UserId<b>PK</b></li><li>Username</li><li>Role</li><li>&hellip; owned by Fenghuo</li></ul></div>
+          <div><h4>Decks</h4><ul><li>DeckId<b>PK</b></li><li>OwnerId<b>FK</b></li><li>Title, Description</li><li>Tags</li><li>Status</li><li>CoverColour<b>NEW</b></li></ul></div>
+          <div><h4>Cards</h4><ul><li>CardId<b>PK</b></li><li>DeckId<b>FK</b></li><li>Question</li><li>Answer</li><li>Position<b>NEW</b></li></ul></div>
+        </div>
+        <p>Both new columns are optional for the other pages, and I wrote a separate ALTER script that adds them to an existing database and numbers the existing cards in the order they were created. Nobody had to rebuild their local database to merge my work.</p>
+
+        <h3>What cost the most time</h3>
+        <ul class="walls">
+          <li><span class="tag wall mono">Wall</span><div><h4>Saving a drag order in Web Forms</h4><p>The browser and the server disagree about what the page looks like after a drag. A hidden field carrying the new ID order, plus the <code>Position</code> column, closed the gap.</p></div></li>
+          <li><span class="tag mono">Bug</span><div><h4>Custom confirm dialogs can't pause a postback</h4><p><code>window.confirm</code> looks out of place on the page, but a custom dialog can't block the button like it does. The dialog now cancels the first click, then clicks the button again after you confirm, using a <code>data-confirmed</code> flag.</p></div></li>
+          <li><span class="tag mono">Bug</span><div><h4>The same rules in two languages</h4><p>Tag rules exist in C# (<code>TryCleanTags</code>) and in JavaScript (<code>dkValidateTags</code>). I keep the two next to each other with comments pointing at each other, so changing one reminds you to change the other.</p></div></li>
+          <li><span class="tag mono">Care</span><div><h4>Merging with three other people</h4><p>My pages never touch <code>site.css</code> or the shared helpers. My styles use a <code>dk-</code> prefix and my helpers live in their own <code>DeckTools</code> class, so nothing I wrote could break someone else's page.</p></div></li>
+          <li><span class="tag mono">Care</span><div><h4>Live decks that change</h4><p>An approved deck whose cards change goes back to review automatically, so nobody can get a deck approved and then swap its content.</p></div></li>
+        </ul>
+
+        <h3>Who built what</h3>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>Member</th><th>Module</th></tr></thead>
+            <tbody>
+              <tr><td>Divansshi</td><td>Deck and card management: My Decks, Deck Edit, Manage Cards, ordering, submit for review</td></tr>
+              <tr><td>Tang Yong Heng</td><td>Accounts, admin and the shared foundation: register, login and lockout, profiles, admin review, <code>Site.Master</code>, shared helpers</td></tr>
+              <tr><td>Yasamin Fatehi</td><td>Study mode, share links, shared deck view, JSON export and import</td></tr>
+              <tr><td>Suhaib Khan</td><td>Community library, deck details, upvotes, discussions and replies</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ============ 04 ============ -->
+      <section id="demo">
+        <div class="sec-h"><span class="n mono">[04]</span><h2>The demo</h2></div>
+        <p>FlashDeck runs on Web Forms and SQL Server LocalDB, which means Windows, so there's no public link. The walkthrough at the top covers the whole site. The repo has everything needed to run it in Visual Studio, including <code>Schema.sql</code>, seed data and three demo accounts.</p>
+        <a class="livecard" href="https://github.com/Divansshi/flashdeck" target="_blank" rel="noopener">
+          <span class="mono">Code, setup steps and screenshots</span>
+          <span class="row"><span class="u">github.com/Divansshi/flashdeck</span><span class="arr" aria-hidden="true">&#8599;</span></span>
+        </a>
+        <p>To try my pages: sign in as <code>alice</code> with <code>Test1234!</code>, open My Decks, make a deck, paste a few cards into Quick add, drag them into a new order and submit the deck for review. Then sign in as <code>admin</code> to approve it.</p>
+        <div class="shots three">
+          <figure><img src="flashdeck-reorder.jpg" alt="Card list after a drag, with an Undo and Save order bar" loading="lazy"><figcaption class="mono">Drag, then save the order</figcaption></figure>
+          <figure><img src="flashdeck-bulk.jpg" alt="Bulk add result with cards added, a duplicate skipped and a bad line kept" loading="lazy"><figcaption class="mono">Bulk add result</figcaption></figure>
+          <figure><img src="flashdeck-phone.jpg" alt="My Decks on a 390 pixel wide phone screen in a single column" loading="lazy"><figcaption class="mono">390 px phone layout</figcaption></figure>
+        </div>
+
+        <h3>What I'd change next</h3>
+        <ul class="next">
+          <li><div><b>One transaction for bulk add and reorder</b><span>Both run one statement per card. A single transaction or a table-valued parameter would be faster and all-or-nothing.</span></div><em class="mono">Next</em></li>
+          <li><div><b>Undo for deleting a deck</b><span>Deleting is permanent today. A "recently deleted" area would catch mistakes.</span></div><em class="mono">Planned</em></li>
+          <li><div><b>Images and spaced repetition</b><span>Both were on the proposal's "won't have this time" list, items 41 and 43.</span></div><em class="mono">Planned</em></li>
+          <li><div><b>Paging the deck grid</b><span>Someone with hundreds of decks would want pages or infinite scroll.</span></div><em class="mono">Planned</em></li>
+          <li><div><b>All 25 test cases</b><span>Guest access, validation, owner checks, reorder, review, delete and mobile layout all passed.</span></div><em class="mono done">Done</em></li>
+        </ul>
+        <p class="signoff">The small things took the longest and mattered most: a message under the right field, a toast after saving, an empty state that tells you what to do. That's what makes three CRUD pages feel finished.</p>
+      </section>
+    </article>
+  </div>
+
+  <nav class="after" aria-label="More">
+    <a href="checkmate.html"><span><span class="mono">Previous entry</span><br><span class="t">CheckMate</span></span><span class="arr" aria-hidden="true">&#8599;</span></a>
+    <a href="index.html#entries"><span><span class="mono">Back to</span><br><span class="t">All entries</span></span><span class="arr" aria-hidden="true">&#8599;</span></a>
+  </nav>
+</main>
+
+<footer class="mono">
+  <span>Divansshi Mukunthan &middot; Kuala Lumpur</span>
+  <span><a href="https://www.linkedin.com/in/divansshiii" target="_blank" rel="noopener">LinkedIn</a> &middot; <a href="https://github.com/Divansshi" target="_blank" rel="noopener">GitHub</a></span>
+  <a href="#top">Back to top &uarr;</a>
+</footer>
+
+<script>
+(() => {
+  'use strict';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finePointer = matchMedia('(pointer: fine)').matches;
+  const root = document.documentElement;
+  const store = {
+    get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+    set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+  };
+
+  /* ===== Tint (shared with the home page) ===== */
+  const TINTS = { blush:'#ff9ec9', rose:'#ff4d97', fuchsia:'#ff2bc2' };
+  const tintBtns = [...document.querySelectorAll('[data-tint]')];
+  function setTint(name, save){
+    if (!TINTS[name]) return;
+    const h = TINTS[name];
+    const [r,g,b] = [1,3,5].map(i => parseInt(h.slice(i, i + 2), 16));
+    root.style.setProperty('--pink', h);
+    root.style.setProperty('--pink-soft', 'rgba(' + r + ',' + g + ',' + b + ',.35)');
+    root.style.setProperty('--pink-wash', 'rgba(' + r + ',' + g + ',' + b + ',.1)');
+    tintBtns.forEach(x => x.setAttribute('aria-pressed', String(x.dataset.tint === name)));
+    if (save) store.set('tint', name);
+  }
+  tintBtns.forEach(b => b.addEventListener('click', () => setTint(b.dataset.tint, true)));
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    const n = ['1','2','3'].indexOf(e.key);
+    if (n > -1) setTint(Object.keys(TINTS)[n], true);
+  });
+  setTint(TINTS[store.get('tint')] ? store.get('tint') : 'rose', false);
+
+  /* ===== Reading time ===== */
+  const words = document.querySelector('article').textContent.trim().split(/\s+/).length;
+  document.getElementById('readtime').textContent = Math.max(1, Math.round(words / 220)) + ' min read';
+
+  /* ===== Progress bar + TOC ===== */
+  const bar = document.getElementById('progress');
+  const art = document.querySelector('article');
+  const onScroll = () => {
+    const r = art.getBoundingClientRect();
+    const p = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight * .6)));
+    bar.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+  };
+  addEventListener('scroll', onScroll, { passive:true }); onScroll();
+  const tocLinks = [...document.querySelectorAll('.toc a')];
+  const secIO = new IntersectionObserver(list => {
+    list.forEach(en => {
+      if (!en.isIntersecting) return;
+      tocLinks.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id));
+    });
+  }, { rootMargin:'-35% 0px -60% 0px' });
+  document.querySelectorAll('article section').forEach(s => secIO.observe(s));
+
+  /* ===== Video reel ===== */
+  const vid = document.getElementById('reel');
+  const vt = document.getElementById('vidToggle');
+  if (vid && vt) {
+    const sync = () => { vt.textContent = vid.paused ? 'Play' : 'Pause'; };
+    vt.addEventListener('click', () => { vid.paused ? vid.play().catch(() => {}) : vid.pause(); });
+    vid.addEventListener('play', sync); vid.addEventListener('pause', sync);
+    vid.addEventListener('click', () => { vid.paused ? vid.play().catch(() => {}) : vid.pause(); });
+    if (!reduce) {
+      new IntersectionObserver(([e]) => {
+        if (e.isIntersecting) vid.play().catch(() => {}); else vid.pause();
+      }, { threshold:.35 }).observe(vid);
+    }
+  }
+
+  /* ===== YouTube, loaded only when asked ===== */
+  document.querySelectorAll('[data-yt]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const f = document.createElement('iframe');
+      f.src = 'https://www.youtube-nocookie.com/embed/' + btn.dataset.yt + '?autoplay=1&rel=0';
+      f.title = btn.getAttribute('aria-label') || 'Video';
+      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      f.allowFullscreen = true;
+      btn.replaceWith(f);
+    });
+  });
+
+  /* ===== Before / after sliders ===== */
+  document.querySelectorAll('.compare').forEach(cmp => {
+    const cut = cmp.querySelector('input[type=range]');
+    const setCut = v => cmp.style.setProperty('--cut', v + '%');
+    cut.addEventListener('input', () => setCut(cut.value));
+    setCut(cut.value);
+  });
+
+  /* ===== Code highlighting ===== */
+  const esc = t => t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const KW = {
+    py:'def|return|if|and|or|not|is|None|True|False|in|for|import|from|as|class|try|except|with|else|elif',
+    js:'const|let|return|if|new|this|null|true|false|async|await|function|else',
+    dart:'static|final|const|var|return|if|for|while|in|required|null|true|false|class|async|await|new|else|void|int|double|bool|String|List|Set',
+    cs:'protected|private|public|static|void|string|int|var|new|if|else|for|foreach|in|continue|return|null|true|false|using|try|catch',
+    sql:'UPDATE|SET|FROM|JOIN|ON|WHERE|AND|DELETE|INSERT|INTO|VALUES|SELECT'
+  };
+  document.querySelectorAll('pre.code code').forEach(el => {
+    const lang = el.parentElement.dataset.lang;
+    const cm = lang === 'py' ? '#[^\\n]*' : lang === 'sql' ? '--[^\\n]*' : '\\/\\/[^\\n]*';
+    const re = new RegExp('(' + cm + ')|(\'[^\'\\n]*\'|"[^"\\n]*")|\\b(' + KW[lang] + ')\\b|\\b(\\d+(?:\\.\\d+)?)\\b|([A-Za-z_]\\w*)(?=\\()', 'g');
+    const src = el.textContent; let out = '', last = 0, m;
+    while ((m = re.exec(src))) {
+      out += esc(src.slice(last, m.index));
+      const cls = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'k' : m[4] ? 'd' : 'nb';
+      out += '<span class="' + cls + '">' + esc(m[0]) + '</span>';
+      last = re.lastIndex;
+    }
+    el.innerHTML = out + esc(src.slice(last));
+  });
+
+  /* ===== Glass lens cursor ===== */
+  const orb = document.getElementById('orb');
+  if (finePointer && !reduce) {
+    const o = { x:-200, y:-200, tx:-200, ty:-200, s:1, ts:1 };
+    addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      o.tx = e.clientX; o.ty = e.clientY;
+      orb.classList.add('on');
+      o.ts = e.target.closest && e.target.closest('a,button,input,textarea') ? .4 : 1;
+    });
+    document.addEventListener('pointerleave', () => orb.classList.remove('on'));
+    const move = () => {
+      o.x += (o.tx - o.x) * .17; o.y += (o.ty - o.y) * .17; o.s += (o.ts - o.s) * .2;
+      orb.style.transform = 'translate3d(' + (o.x - orb.offsetWidth / 2) + 'px,' + (o.y - orb.offsetHeight / 2) + 'px,0) scale(' + o.s.toFixed(3) + ')';
+      requestAnimationFrame(move);
+    };
+    requestAnimationFrame(move);
+  }
+
+  /* ===== Segmented controls (used by each page's simulator) ===== */
+  window.__seg = (state, run) => {
+    document.querySelectorAll('.seg').forEach(seg => {
+      seg.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+        state[seg.dataset.k] = btn.dataset.v;
+        seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        run();
+      }));
+    });
+    run();
+  };
+})();
+
+(() => {
+  'use strict';
+  /* ===== Bulk add (same rules as btnBulk_Click) ===== */
+  const EXAMPLE = 'What do lysosomes do? | They break down waste and old cell parts.\nWhat does the mitochondrion do? | It produces energy for the cell.\nWhich organelle holds the DNA?\nWhat surrounds the cell? | The cell membrane.';
+  const IN_DECK = ['What does the mitochondrion do?'];
+  const MAX = 100;
+  const box = document.getElementById('bulkIn');
+  const out = document.getElementById('bulkOut');
+  const msgBox = document.getElementById('bulkMsg');
+  const bMsg = document.getElementById('bMsg'), bSub = document.getElementById('bSub');
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function runBulk(){
+    const lines = box.value.replace(/\r/g, '').split('\n');
+    const existing = new Set(IN_DECK.map(q => q.toLowerCase()));
+    const good = [], bad = [], badNums = []; let dups = 0;
+    out.textContent = '';
+    lines.forEach((raw, i) => {
+      const line = raw.trim();
+      if (!line) return;
+      let cut = line.indexOf('\t'); if (cut < 0) cut = line.indexOf('|');
+      const q = cut > 0 ? line.slice(0, cut).trim() : '';
+      const a = cut > 0 ? line.slice(cut + 1).trim() : '';
+      const li = el('li'); li.append(el('em', null, 'L' + (i + 1)), el('span', 't', q || line));
+      if (!q || !a || q.length > 500 || a.length > 1000) {
+        bad.push(line); badNums.push(i + 1); li.className = 'bad'; li.append(el('span', 'r', 'Kept'));
+      } else if (existing.has(q.toLowerCase())) {
+        dups++; li.className = 'dup'; li.append(el('span', 'r', 'Duplicate'));
+      } else {
+        existing.add(q.toLowerCase()); good.push(q); li.className = 'add'; li.append(el('span', 'r', 'Added'));
+      }
+      out.appendChild(li);
+    });
+    document.getElementById('tAdd').textContent = good.length > MAX ? 0 : good.length;
+    document.getElementById('tDup').textContent = dups;
+    document.getElementById('tBad').textContent = bad.length;
+    if (good.length > MAX) {
+      msgBox.classList.add('no'); msgBox.querySelector('b').textContent = '×';
+      bMsg.textContent = 'That is ' + good.length + ' cards. Please add at most ' + MAX + ' at a time.'; bSub.textContent = 'Nothing saved';
+      return;
+    }
+    let m = good.length ? 'Added ' + good.length + (good.length === 1 ? ' card.' : ' cards.') : 'No new cards were added.';
+    if (dups) m += ' Skipped ' + dups + ' already in this deck.';
+    msgBox.classList.toggle('no', !!badNums.length && !good.length);
+    msgBox.querySelector('b').textContent = badNums.length && !good.length ? '×' : '✓';
+    bMsg.textContent = m;
+    bSub.textContent = badNums.length
+      ? 'Line ' + badNums.join(', ') + (badNums.length === 1 ? ' needs' : ' need') + ' the format question | answer, still in the box'
+      : 'New cards go to the end of the deck, in order';
+  }
+  document.getElementById('bulkRun').addEventListener('click', runBulk);
+  document.getElementById('bulkReset').addEventListener('click', () => { box.value = EXAMPLE; runBulk(); });
+  runBulk();
+
+  /* ===== Deck status moves (same WHERE clauses as DeckTools and Admin) ===== */
+  const MOVES = {
+    Private: [['Submit for review', 'Needs 3 cards or more', 'In review']],
+    Pending: [['Cancel the review', 'Owner', 'Private'], ['Approve', 'Admin', 'Live'], ['Reject', 'Admin', 'Rejected']],
+    Approved: [['Make private', 'Owner', 'Private'], ['Change the cards', 'Automatic', 'In review']],
+    Rejected: [['Fix and submit again', 'Needs 3 cards or more', 'In review']]
+  };
+  const moves = document.getElementById('moves');
+  const sbtn = [...document.querySelectorAll('.statemap button')];
+  function show(s){
+    sbtn.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === s)));
+    moves.textContent = '';
+    MOVES[s].forEach(([what, who, to]) => {
+      const li = el('li'); li.append(el('span', null, what + ' → ' + to), el('em', null, who)); moves.appendChild(li);
+    });
+    const none = el('li', 'none'); none.append(el('span', null, 'Anything else is refused: the UPDATE matches no rows')); moves.appendChild(none);
+  }
+  sbtn.forEach(b => b.addEventListener('click', () => show(b.dataset.s)));
+  show('Private');
+})();
+
+</script>
+</body>
+</html>
