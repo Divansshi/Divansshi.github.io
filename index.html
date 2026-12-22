@@ -345,7 +345,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:cen
     </ol>
     <div class="kit">
       <div><h3 class="mono">Languages</h3><ul><li>Python</li><li>Java</li><li>JavaScript</li><li>Dart</li><li>C#</li><li>C++</li><li>C</li><li>SQL</li><li>R</li><li>x86 assembly</li></ul></div>
-      <div><h3 class="mono">Build with</h3><ul><li>Flask</li><li>Flutter</li><li>Firebase</li><li>ASP.NET</li><li>OpenCV</li><li>SQL Server</li><li>SQLite</li><li>Docker</li><li>Git</li><li>Linux</li></ul></div>
+      <div><h3 class="mono">Build with</h3><ul><li>Flask</li><li>LangGraph</li><li>Streamlit</li><li>Flutter</li><li>Firebase</li><li>ASP.NET</li><li>OpenCV</li><li>SQL Server</li><li>SQLite</li><li>Docker</li><li>Git</li><li>Linux</li></ul></div>
       <div><h3 class="mono">Design</h3><ul><li>UI/UX</li><li>Graphic design, UCSC certificate</li></ul></div>
       <div class="wip"><h3 class="mono">Studying for</h3><ul><li>AWS Cloud Practitioner</li><li>AWS AI Practitioner</li></ul></div>
     </div>
@@ -403,6 +403,13 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:cen
       tags: ['C#', 'ASP.NET', 'SQL Server'],
       summary: 'A flashcard site with a moderated community library. I built deck and card management',
       href: 'flashdeck.html'
+    },
+    {
+      title: 'Research Assistant',
+      date: '2026-12-22',
+      tags: ['Python', 'LangGraph', 'Gemini'],
+      summary: 'An AI agent that plans, searches with three tools, cites real sources and fact-checks its own answers',
+      href: 'research-assistant.html'
     }
   ];
   const MIN_ROWS = 3;
@@ -642,7 +649,7 @@ void main(){
 
   /* ===== Marquee ===== */
   const track = document.getElementById('track');
-  const phrase = 'Now filed: AttendAI, CheckMate, FlashDeck  /  CS @ APU \u00d7 De Montfort  /  R&D Head, APU Competitive Programming Club  /  Open to software engineering internships  /  ';
+  const phrase = 'Now filed: AttendAI, CheckMate, FlashDeck, Research Assistant  /  CS @ APU \u00d7 De Montfort  /  R&D Head, APU Competitive Programming Club  /  Open to software engineering internships  /  ';
   const half = document.createElement('span');
   half.textContent = phrase.repeat(4);
   track.append(half, half.cloneNode(true));
