@@ -363,6 +363,8 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem 2rem;p
 /* ---------- additions for the Research Assistant entry ---------- */
 .head h1{font-size:clamp(3.4rem,13vw,12rem);line-height:.86}
 .frame video{aspect-ratio:16/9}
+.frame .yt .play{left:auto;top:auto;right:1rem;bottom:1rem;transform:none}
+#full-video a:hover{color:var(--pink)}
 .sim .controls{grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))}
 .sim .lifecycle{margin-bottom:0}
 .shots.three img{aspect-ratio:16/10;object-fit:cover;object-position:center}
@@ -403,6 +405,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem 2rem;p
     </dl>
     <div class="links">
       <a class="cta" href="#reel-fig">Watch the demo &darr;</a>
+      <a class="ghost" href="#full-video">Full video, 6 min</a>
       <a class="ghost" href="https://github.com/Divansshi/research-assistant-agent" target="_blank" rel="noopener">Source on GitHub &#8599;</a>
     </div>
   </header>
@@ -560,7 +563,12 @@ for n in heuristics.CITATION.findall(draft):
       <!-- ============ 04 ============ -->
       <section id="demo">
         <div class="sec-h"><span class="n mono">[04]</span><h2>The demo</h2></div>
-        <p>There's no hosted version, so the clip at the top is the quick look. To run it yourself, clone the repo and add a free Gemini key. It also starts with no key at all, using simple rules in place of the model.</p>
+        <p>There's no hosted version, so the clip at the top is the quick look and this is the full walkthrough, with sound:</p>
+        <figure id="full-video">
+          <div class="frame"><button class="yt" type="button" data-yt="IY8zFioX17k" aria-label="Research Assistant Agent, full walkthrough"><img src="research-video.jpg" alt="Title frame of the walkthrough: a small robot at a conveyor belt under a sign reading planner" loading="lazy"><span class="play">Play &middot; 5:49</span></button></div>
+          <figcaption class="mono">Or <a href="https://youtu.be/IY8zFioX17k" target="_blank" rel="noopener">watch it on YouTube &#8599;</a></figcaption>
+        </figure>
+        <p>To run it yourself, clone the repo and add a free Gemini key. It also starts with no key at all, using simple rules in place of the model.</p>
         <a class="livecard" href="https://github.com/Divansshi/research-assistant-agent" target="_blank" rel="noopener">
           <span class="mono">Code, README and setup</span>
           <span class="row"><span class="u">github.com/Divansshi/research-assistant-agent</span><span class="arr" aria-hidden="true">&#8599;</span></span>
