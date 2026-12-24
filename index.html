@@ -410,6 +410,13 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:cen
       tags: ['Python', 'LangGraph', 'Gemini'],
       summary: 'An AI agent that plans, searches with three tools, cites real sources and fact-checks its own answers',
       href: 'research-assistant.html'
+    },
+    {
+      title: 'Student Learning Gap Analysis',
+      date: '2026-12-25',
+      tags: ['Python', 'SQL', 'Tableau'],
+      summary: 'Which 20 students a teacher should see this week and why, tested on 15.9 million real quiz answers',
+      href: 'learning-gap.html'
     }
   ];
   const MIN_ROWS = 3;
@@ -649,7 +656,7 @@ void main(){
 
   /* ===== Marquee ===== */
   const track = document.getElementById('track');
-  const phrase = 'Now filed: AttendAI, CheckMate, FlashDeck, Research Assistant  /  CS @ APU \u00d7 De Montfort  /  R&D Head, APU Competitive Programming Club  /  Open to software engineering internships  /  ';
+  const phrase = 'Now filed: AttendAI, CheckMate, FlashDeck, Research Assistant, Student Learning Gap Analysis  /  CS @ APU \u00d7 De Montfort  /  R&D Head, APU Competitive Programming Club  /  Open to software engineering internships  /  ';
   const half = document.createElement('span');
   half.textContent = phrase.repeat(4);
   track.append(half, half.cloneNode(true));
